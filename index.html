@@ -1,158 +1,556 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Studio Instagram — Berus CrossFit &amp; CrossFit France</title>
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
-<script src="https://jsdelivr.net"></script>
-
-<style type="text/tailwindcss">
-/* ===== Thème : les 2 variables d'accent changent avec la marque ===== */
-:root { --a1:#ec4899; --a2:#8b5cf6; }
-body[data-brand="cff"] { --a1:#ef4444; --a2:#3b82f6; }
-
-@layer base {
-  html { color-scheme: dark; }
-  body { background:#09090b; color:#fff; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
-  button { cursor:pointer; }
-  button:disabled { cursor:default; opacity:.4; }
-  :focus-visible { outline:2px solid var(--a1); outline-offset:2px; }
-  svg.lucide { width:16px; height:16px; flex:none; }
+(() => {
+'use strict';
+/* ================= CONNEXION SUPABASE (CLOUD) ================= */
+const SUPABASE_URL = 'https://vlajryjxzdkpbjfxvywa.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZsYWpyeWp4emRrcGJqZnh2eXdhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5OTQ1NTcsImV4cCI6MjExMjU3MDU1N30.hCz5wlrAuFu8qRmtPIUDke-uV2dIexgolEJjSCKlrWk';
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+/* ================= CONFIGURATION (modifiable) ================= */
+const STORAGE_KEY = 'studio-instagram-v1';
+const BRANDS = {
+berus: { name:'Berus CrossFit',  handle:'Berus CrossFit',  initials:'BC',  c1:'#ec4899', c2:'#8b5cf6' },
+cff:   { name:'CrossFit France', handle:'CrossFit France', initials:'CFF', c1:'#ef4444', c2:'#3b82f6' }
+};
+const FORMATS = {
+post:     { label:'Post Classique', short:'Post',  icon:'image' },
+carousel: { label:'Carrousel',      short:'Carr.', icon:'gallery-horizontal' },
+reel:     { label:'Reel',           short:'Reel',  icon:'clapperboard' },
+story:    { label:'Story',          short:'Story', icon:'circle-dashed' }
+};
+const OBJECTIVES = ['Acquisition','Engagement','Communauté','Éducatif','Vente / Promo'];
+const STATUSES = {
+draft:      { label:'Brouillon',                short:'Brouillon',  color:'#a1a1aa' },
+progress:   { label:'En cours',                 short:'En cours',   color:'#38bdf8' },
+created:    { label:'Créé',                     short:'Créé',       color:'#fbbf24' },
+validation: { label:'En attente de validation', short:'À valider',  color:'#fb923c' },
+scheduled:  { label:'Programmé',                short:'Programmé',  color:'#818cf8' },
+posted:     { label:'Posté',                    short:'Posté',      color:'#34d399' }
+};
+const CAPTION_MAX = 2200;
+const HASHTAG_MAX = 5;
+/* ================= OUTILS ================= */
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'''}[c]));
+const pad = n => String(n).padStart(2, '0');
+const toISO = d => ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())};
+const fromISO = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const frDate = (s, o = {day:'numeric', month:'short'}) => fromISO(s).toLocaleDateString('fr-FR', o);
+const plural = (n, w) => ${n} ${w}${n > 1 ? 's' : ''};
+const icon = (name, cls = '') => <i data-lucide="${name}" class="${cls}"></i>;
+const refreshIcons = () => window.lucide && window.lucide.createIcons();
+const safeImage = s => (typeof s === 'string' && /^data:image/(png|jpe?g|webp|gif|svg+xml)[;,]/i.test(s)) ? s : '';
+let toastTimer;
+function toast(msg, ms = 2600) {
+const t = $('#toast');
+t.textContent = msg; t.style.opacity = '1';
+clearTimeout(toastTimer);
+toastTimer = setTimeout(() => t.style.opacity = '0', ms);
 }
-
-@layer components {
-  .card { background:#121215; border:1px solid #27272a; border-radius:16px; }
-  .grad-bg { background-image:linear-gradient(135deg,var(--a1),var(--a2)); }
-  .grad-text { background-image:linear-gradient(90deg,var(--a1),var(--a2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .grad-ring { border:1px solid transparent; background:linear-gradient(#121215,#121215) padding-box, linear-gradient(135deg,var(--a1),var(--a2)) border-box; }
-
-  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 14px; border-radius:10px; font-size:13px; font-weight:600; white-space:nowrap; transition:filter .15s, border-color .15s, background-color .15s; }
-  .btn-primary { background-image:linear-gradient(135deg,var(--a1),var(--a2)); color:#fff; text-shadow:0 1px 2px rgb(0 0 0 / .35); }
-  .btn-primary:hover { filter:brightness(1.12); }
-  .btn-ghost { border:1px solid #27272a; color:#a1a1aa; background:#121215; }
-  .btn-ghost:hover { color:#fff; border-color:var(--a1); }
-  .btn-danger { border:1px solid #7f1d1d; color:#fca5a5; }
-  .btn-danger:hover { background:#450a0a; }
-  .btn-icon { width:36px; padding:0; }
-
-  .tab { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 14px; border-radius:9px; font-size:13px; font-weight:600; color:#a1a1aa; white-space:nowrap; }
-  .tab:hover { color:#fff; }
-  .tab[aria-selected="true"] { color:#fff; background-image:linear-gradient(135deg,var(--a1),var(--a2)); text-shadow:0 1px 2px rgb(0 0 0 / .35); }
-
-  .label { display:block; font-size:12px; font-weight:600; color:#a1a1aa; margin-bottom:6px; }
-  .field { width:100%; background:#09090b; border:1px solid #27272a; border-radius:10px; padding:9px 12px; font-size:14px; color:#fff; transition:border-color .15s, box-shadow .15s; }
-  .field:focus { outline:none; border-color:var(--a1); box-shadow:0 0 0 3px color-mix(in srgb, var(--a1) 22%, transparent); }
-  .field::placeholder { color:#52525b; }
-
-  .badge { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:1px 6px; font-size:10px; font-weight:700; line-height:15px; white-space:nowrap; color:var(--c); background:color-mix(in srgb, var(--c) 16%, #121215); border:1px solid color-mix(in srgb, var(--c) 40%, transparent); }
-  .dot { width:7px; height:7px; border-radius:99px; background:var(--c); flex:none; }
-
-  .day { min-height:118px; min-width:0; border-top:1px solid #27272a; border-left:1px solid #27272a; padding:6px; cursor:pointer; transition:background-color .12s; }
-  .day:nth-child(7n+1) { border-left:0; }
-  .day:hover { background:#18181b; }
-  .day.out { background:#0c0c0e; }
-  .day.drag-over { background:color-mix(in srgb, var(--a1) 14%, #121215); }
-  .day .add-hint { opacity:0; transition:opacity .12s; color:var(--a1); }
-  .day:hover .add-hint { opacity:1; }
-  .chip { display:flex; gap:6px; width:100%; min-width:0; text-align:left; padding:4px; border-radius:9px; background:#09090b; border:1px solid #27272a; }
-  .chip:hover { border-color:var(--a1); }
-
-  .choice input { position:absolute; opacity:0; pointer-events:none; }
-  .choice span { display:flex; align-items:center; gap:7px; padding:7px 10px; border-radius:10px; border:1px solid #27272a; font-size:12px; font-weight:600; color:#a1a1aa; cursor:pointer; user-select:none; }
-  .choice span:hover { color:#fff; }
-  .choice input:checked + span { color:#fff; border-color:var(--c); background:color-mix(in srgb, var(--c) 18%, #121215); }
-  .choice input:focus-visible + span { outline:2px solid var(--c); outline-offset:2px; }
-
-  .overlay { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:16px; background:rgb(0 0 0 / .78); backdrop-filter:blur(4px); }
-  .overlay[hidden] { display:none; }
+function confirmBox(text, yesLabel = 'Confirmer') {
+return new Promise(resolve => {
+const m = $('#confirmModal');
+$('#confirmText').textContent = text;
+$('#confirmYes').textContent = yesLabel;
+m.hidden = false;
+$('#confirmNo').focus();
+const done = v => { m.hidden = true; $('#confirmYes').onclick = $('#confirmNo').onclick = null; resolve(v); };
+$('#confirmYes').onclick = () => done(true);
+$('#confirmNo').onclick  = () => done(false);
+});
 }
-</style>
-</head>
+/* ================= DONNÉES DE DÉMONSTRATION ================= */
+function placeholder(brand, line1, line2, variant) {
+const b = BRANDS[brand];
+const [x, y] = variant ? [b.c2, b.c1] : [b.c1, b.c2];
+const svg = <svg xmlns="http://w3.org" width="900" height="1200" viewBox="0 0 900 1200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${x}"/><stop offset="1" stop-color="${y}"/></linearGradient></defs><rect width="900" height="1200" fill="url(#g)"/><circle cx="740" cy="230" r="260" fill="#fff" opacity=".12"/><circle cx="130" cy="1040" r="330" fill="#000" opacity=".18"/><g fill="#fff" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle"><text x="450" y="590" font-size="104">${esc(line1)}</text><text x="450" y="705" font-size="104">${esc(line2)}</text><text x="450" y="830" font-size="40" opacity=".85">${esc(b.name.toUpperCase())}</text></g></svg>;
+return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function seed() {
+const now = new Date();
+const last = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+const day = offset => toISO(new Date(now.getFullYear(), now.getMonth(), Math.min(last, Math.max(1, now.getDate()+offset))));
+const post = (o) => ({ id:uid(), notes:'', ...o });
+const idea = (title, format, notes) => ({ id:uid(), title, format, notes });
+return {
+version: 1,
+brands: {
+berus: {
+posts: [
+post({ title:'Séance découverte', date:day(-3), format:'post', objective:'Acquisition', status:'posted', image:placeholder('berus','SÉANCE','DÉCOUVERTE'), caption:'Envie d'essayer le CrossFit ? 💪\nViens tester une séance découverte à la box, à Taden.\nÉcris-nous en DM pour réserver.\n\n#crossfit #dinan #taden' }),
+post({ title:'Les coulisses du coaching', date:day(4), format:'carousel', objective:'Communauté', status:'progress', image:placeholder('berus','CÔTÉ','COACHS',true), caption:'Qui se cache derrière le tableau blanc ? 👀\nSwipe pour rencontrer l'équipe.\n\n#crossfit #berus', notes:'Exemple : prendre une photo de chaque coach au téléphone.' })
+],
+ideas: [
+idea('WOD spécial fêtes', 'reel', 'Plans courts, bonnets de Noël, ambiance collective.'),
+idea('Bilan de l'année en chiffres', 'carousel', 'Créneaux, coachs, moments forts. Vérifier les chiffres avant publication.')
+]
+},
+cff: {
+posts: [
+post({ title:'Portrait de box', date:day(-5), format:'carousel', objective:'Communauté', status:'posted', image:placeholder('cff','PORTRAIT','DE BOX'), caption:'Une box, une histoire. 🇫🇷\nAujourd'hui, on te présente une communauté qui bouge.\n\n#crossfit #crossfitfrance' }),
+post({ title:'Le mouvement : air squat', date:day(6), format:'reel', objective:'Éducatif', status:'validation', image:placeholder('cff','AIR','SQUAT',true), caption:'Les bases d'abord. 3 points à vérifier sur ton air squat 👇\n\n#crossfit #technique', notes:'Exemple : faire valider la démonstration par un coach.' })
+],
+ideas: [
+idea('Idées reçues sur le CrossFit', 'carousel', 'Format vrai / faux, une idée par slide.'),
+idea('Paroles de coachs', 'reel', 'Interview face caméra, une question unique, sous-titres.')
+]
+}
+}
+};
+}
+/* ================= STOCKAGE CLOUD + LOCAL ================= */
+function normalize(raw) {
+if (!raw || typeof raw !== 'object' || !raw.brands) throw new Error('Format non reconnu');
+const str = v => typeof v === 'string' ? v : '';
+const out = { version:1, brands:{} };
+for (const key of Object.keys(BRANDS)) {
+const src = raw.brands[key] || {};
+out.brands[key] = {
+posts: (Array.isArray(src.posts) ? src.posts : []).filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.date)).map(p => ({
+id: /^[\w-]+$/.test(p.id) ? p.id : uid(),
+title: str(p.title), date: p.date,
+format: FORMATS[p.format] ? p.format : 'post',
+objective: OBJECTIVES.includes(p.objective) ? p.objective : OBJECTIVES[0],
+status: STATUSES[p.status] ? p.status : 'draft',
+caption: str(p.caption), notes: str(p.notes), image: safeImage(p.image)
+})),
+ideas: (Array.isArray(src.ideas) ? src.ideas : []).filter(Boolean).map(i => ({
+id: /^[\w-]+$/.test(i.id) ? i.id : uid(),
+title: str(i.title), format: FORMATS[i.format] ? i.format : 'post', notes: str(i.notes)
+}))
+};
+}
+return out;
+}
+let storageOK = true;
+async function syncToCloud(next) {
+if (!sb) return;
+$('#saveStatus').textContent = 'Enregistrement cloud...';
+try {
+const { error } = await sb.from('studio_data').upsert({ id: 'main', data: next });
+if (error) throw error;
+$('#saveStatus').textContent = 'Enregistré en ligne à ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+} catch (err) {
+console.error('Erreur Supabase:', err);
+$('#saveStatus').textContent = 'Erreur cloud (sauvegardé en local)';
+toast('Attention : échec de la synchronisation en ligne.', 4000);
+}
+}
+function persist(next) {
+try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+syncToCloud(next);
+}
+function loadLocal() {
+let raw = null;
+try { raw = localStorage.getItem(STORAGE_KEY); } catch { storageOK = false; }
+if (raw) {
+try { return normalize(JSON.parse(raw)); } catch {}
+}
+return seed();
+}
+async function loadFromCloud() {
+if (!sb) {
+$('#saveStatus').textContent = 'Mode hors-ligne (local)';
+return;
+}
+try {
+const { data: row, error } = await sb.from('studio_data').select('data').eq('id', 'main').single();
+if (error && error.code !== 'PGRST116') throw error;
+if (row && row.data && row.data.brands) {
+state = normalize(row.data);
+try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+renderAll();
+$('#saveStatus').textContent = 'Synchronisé avec le cloud';
+} else {
+await syncToCloud(state);
+}
+} catch (err) {
+console.error('Chargement cloud impossible:', err);
+$('#saveStatus').textContent = 'Hors-ligne (données locales)';
+}
+}
+let state = loadLocal();
+/* Toute modification passe par ici */
+function commit(mutate) {
+const next = structuredClone(state);
+mutate(next.brands[ui.brand], next);
+persist(next);
+state = next;
+renderAll();
+return true;
+}
+/* ================= ÉTAT D'INTERFACE ================= */
+const pref = (k, d) => { try { return localStorage.getItem(STORAGE_KEY + ':' + k) || d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(STORAGE_KEY + ':' + k, v); } catch {} };
+const today = new Date();
+const ui = {
+brand: BRANDS[pref('brand')] ? pref('brand') : 'berus',
+view: 'calendar',
+month: new Date(today.getFullYear(), today.getMonth(), 1),
+ratio: pref('ratio', '3/4')
+};
+const data = () => state.brands[ui.brand];
+/* ================= RENDU ================= */
+const thumb = (p, cls) => p.image
+? <img src="${esc(p.image)}" alt="" draggable="false" class="${cls} object-cover">
+: <span class="${cls} flex items-center justify-center bg-[#27272a] text-[#a1a1aa]">${icon('image-off')}</span>;
+const badge = k => <span class="badge" style="--c:${STATUSES[k].color}"><span class="dot"></span>${STATUSES[k].short}</span>;
+function renderHeader() {
+const b = BRANDS[ui.brand];
+document.body.dataset.brand = ui.brand;
+document.body.style.setProperty('--a1', b.c1);
+document.body.style.setProperty('--a2', b.c2);
+$('#brandTitle').textContent = b.name;
+const posts = data().posts, pending = posts.filter(p => p.status === 'validation').length;
+$('#brandSummary').textContent = ${plural(posts.length, 'post')} · ${pending} en attente de validation · ${plural(data().ideas.length, 'idée')};
+$$('#brandTabs .tab').forEach(t => t.setAttribute('aria-selected', t.dataset.brand === ui.brand));
+$$('#viewTabs .tab').forEach(t => t.setAttribute('aria-selected', t.dataset.view === ui.view));
+$('#view-calendar').hidden = ui.view !== 'calendar';
+$('#view-ideas').hidden = ui.view !== 'ideas';
+$('#view-feed').classList.toggle('max-xl:hidden', ui.view !== 'feed');
+}
+function renderCalendar() {
+const y = ui.month.getFullYear(), m = ui.month.getMonth();
+$('#monthLabel').textContent = ui.month.toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+const cells = Math.ceil((offset + new Date(y, m+1, 0).getDate()) / 7) * 7;
+const todayISO = toISO(new Date());
+let html = '';
+for (let i = 0; i < cells; i++) {
+const d = new Date(y, m, i - offset + 1), iso = toISO(d);
+const posts = data().posts.filter(p => p.date === iso);
+html += <div class="day ${d.getMonth() !== m ? 'out' : ''}" data-date="${iso}"> <div class="mb-1 flex items-center justify-between"> <button type="button" class="day-num flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-bold ${iso === todayISO ? 'grad-bg text-white' : d.getMonth() === m ? 'text-white' : 'text-[#52525b]'}" aria-label="Créer un post le ${frDate(iso, {day:'numeric', month:'long'})}">${d.getDate()}</button> <span class="add-hint">${icon('plus')}</span> </div> <div class="space-y-1">${posts.map(p => 
 
-<body data-brand="berus" class="min-h-screen">
+${thumb(p, 'h-10 w-8 flex-none rounded-md')}
 
-<!-- ================= EN-TÊTE ================= -->
-<header class="sticky top-0 z-30 border-b border-[#27272a] bg-[#09090b]/95 backdrop-blur">
-  <div class="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
-    <div class="flex items-center gap-3">
-      <div class="grad-bg flex h-10 w-10 items-center justify-center rounded-xl"><i data-lucide="calendar-heart"></i></div>
-      <div>
-        <h1 class="grad-text text-lg font-extrabold leading-tight tracking-tight">Studio Instagram</h1>
-        <p id="saveStatus" class="text-xs text-[#a1a1aa]">Connexion au cloud...</p>
-      </div>
-    </div>
+${icon(FORMATS[p.format].icon, '!h-3 !w-3')}${esc(p.title || FORMATS[p.format].label)}
+${badge(p.status)}${FORMATS[p.format].short}
 
-    <div id="brandTabs" role="tablist" aria-label="Marque" class="flex gap-1 rounded-xl border border-[#27272a] bg-[#121215] p-1">
-      <button class="tab" role="tab" data-brand="berus">Berus CrossFit</button>
-      <button class="tab" role="tab" data-brand="cff">CrossFit France</button>
-    </div>
+).join('')} </div> </div>;
+}
+$('#calendarGrid').innerHTML = html;
+const prefix = ${y}-${pad(m+1)};
+const inMonth = data().posts.filter(p => p.date.startsWith(prefix));
+$('#legend').innerHTML = <span class="mr-1 self-center text-xs text-[#a1a1aa]">${plural(inMonth.length, 'post')} ce mois :</span> +
+Object.entries(STATUSES).map(([k, s]) => <span class="badge !text-[11px]" style="--c:${s.color}"><span class="dot"></span>${s.label} · ${inMonth.filter(p => p.status === k).length}</span>).join('');
+}
+function renderFeed() {
+const b = BRANDS[ui.brand];
+const all = data().posts.filter(p => p.format !== 'story' && (p.status !== 'draft' || p.image)).sort((a, c) => c.date.localeCompare(a.date));
+const shown = all.slice(0, 9);
+$('#avatar').textContent = b.initials;
+$('#handle').textContent = b.handle;
+$('#feedCount').textContent = ${plural(all.length, 'publication')} (hors Stories);
+$$('[data-ratio]').forEach(x => x.setAttribute('aria-selected', x.dataset.ratio === ui.ratio));
+let html = shown.map(p => <button type="button" class="relative overflow-hidden bg-[#18181b] hover:brightness-110" style="aspect-ratio:${ui.ratio}" data-id="${p.id}" title="${esc(p.title || '')} — ${frDate(p.date)}"> ${p.image ?:${icon('image-off')}${esc(p.title || 'Sans visuel')}} ${p.format !== 'post' ? ${icon(FORMATS[p.format].icon, '!h-3 !w-3')}: ''} ${p.status !== 'posted' ?${STATUSES[p.status].short} : ''} </button>).join('');
+for (let i = shown.length; i < 9; i++) html += <div class="flex items-center justify-center bg-[#0c0c0e] text-[#3f3f46]" style="aspect-ratio:${ui.ratio}">${icon('plus')}</div>;
+$('#feedGrid').innerHTML = html;
+$('#feedNote').textContent = 'Du plus récent (en haut à gauche) au plus ancien. Un badge signale ce qui n'est pas encore posté.' +
+(all.length > 9 ?  ${plural(all.length - 9, 'publication')} plus ancienne${all.length - 9 > 1 ? 's' : ''} hors grille. : '');
+}
+function renderIdeas() {
+const ideas = data().ideas;
+$('#ideaList').innerHTML = ideas.length ? ideas.map(i => `
 
-    <div class="ml-auto flex items-center gap-3">
-      <div class="hidden items-center gap-2 text-xs text-[#a1a1aa] md:flex" title="Estimation sur une limite d'environ 5 Mo (cache local)">
-        <span>Cache</span>
-        <span class="h-1.5 w-20 overflow-hidden rounded-full bg-[#27272a]"><span id="storageBar" class="block h-full grad-bg" style="width:0"></span></span>
-        <span id="storagePct" class="w-9 tabular-nums">0 %</span>
-      </div>
-      <button id="exportBtn" class="btn btn-ghost"><i data-lucide="download"></i> Exporter sauvegarde (.json)</button>
-      <button id="importBtn" class="btn btn-ghost"><i data-lucide="upload"></i> Importer sauvegarde</button>
-      <input id="importInput" type="file" accept=".json,application/json" hidden>
-    </div>
-  </div>
-</header>
 
-<!-- ================= CONTENU ================= -->
-<main class="mx-auto max-w-[1560px] px-5 py-5">
-  <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h2 id="brandTitle" class="grad-text text-3xl font-black tracking-tight"></h2>
-      <p id="brandSummary" class="mt-1 text-sm text-[#a1a1aa]"></p>
-    </div>
-    <div id="viewTabs" role="tablist" aria-label="Module" class="flex gap-1 rounded-xl border border-[#27272a] bg-[#121215] p-1">
-      <button class="tab" role="tab" data-view="calendar"><i data-lucide="calendar-days"></i> Calendrier</button>
-      <button class="tab" role="tab" data-view="ideas"><i data-lucide="lightbulb"></i> Boîte à idées</button>
-      <button class="tab xl:!hidden" role="tab" data-view="feed"><i data-lucide="grid-3x3"></i> Feed</button>
-    </div>
-  </div>
+${icon(FORMATS[i.format].icon)}
 
-  <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-    <div class="min-w-0">
-
-      <!-- Calendrier -->
-      <section id="view-calendar" class="card overflow-hidden">
-        <div class="flex flex-wrap items-center gap-2 p-3">
-          <button id="prevMonth" class="btn btn-ghost btn-icon" aria-label="Mois précédent"><i data-lucide="chevron-left"></i></button>
-          <button id="nextMonth" class="btn btn-ghost btn-icon" aria-label="Mois suivant"><i data-lucide="chevron-right"></i></button>
-          <h3 id="monthLabel" class="min-w-[170px] px-2 text-lg font-bold capitalize"></h3>
-          <button id="todayBtn" class="btn btn-ghost">Aujourd'hui</button>
-          <button id="addPostBtn" class="btn btn-primary ml-auto"><i data-lucide="plus"></i> Ajouter un post</button>
-        </div>
-        <div class="overflow-x-auto">
-          <div class="min-w-[760px]">
-            <div class="grid grid-cols-7 border-t border-[#27272a] text-center text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
-              <div class="py-2">Lun</div><div class="py-2">Mar</div><div class="py-2">Mer</div><div class="py-2">Jeu</div><div class="py-2">Ven</div><div class="py-2">Sam</div><div class="py-2">Dim</div>
-            </div>
-            <div id="calendarGrid" class="grid grid-cols-7"></div>
-          </div>
-        </div>
-        <div id="legend" class="flex flex-wrap gap-2 border-t border-[#27272a] p-3"></div>
-      </section>
-
-      <!-- Boîte à idées -->
-      <section id="view-ideas" hidden>
-        <form id="ideaForm" class="card grad-ring mb-4 grid gap-3 p-4 md:grid-cols-[1fr_180px]">
-          <div>
-            <label class="label" for="ideaTitle">Titre de l'idée</label>
-            <input id="ideaTitle" class="field" maxlength="120" placeholder="Ex. : 3 erreurs fréquentes au deadlift" required>
-          </div>
-          <div>
-            <label class="label" for="ideaFormat">Format pressenti</label>
-            <select id="ideaFormat" class="field"></select>
-          </div>
-          <div class="md:col-span-2">
-            <label class="label" for="ideaNotes">Notes rapides</label>
-            <textarea id="ideaNotes" class="field" rows="2" placeholder="Angle, accroche, qui filmer…"></textarea>
-          </div>
-          <div class="flex justify-end gap-2 md:col-span-2">
-            <button type="button" id="ideaCancel" class="btn btn-ghost" hidden>Annuler</button>
+${esc(i.title)}
+${FORMATS[i.format].label}
+${icon('pencil')}
+${icon('trash-2')}
+${esc(i.notes) || 'Pas de notes'}
+${icon('send')} Transformer en post
+).join('') : Aucune idée pour l'instant. Note la première juste au-dessus.`;
+}
+function renderStorage() {
+let chars = 0;
+try { chars = (localStorage.getItem(STORAGE_KEY) || '').length; } catch {}
+const pct = Math.min(100, Math.round(chars / 5_000_000 * 100));
+$('#storageBar').style.width = pct + '%';
+$('#storagePct').textContent = pct + ' %';
+}
+function renderAll() {
+renderHeader(); renderCalendar(); renderFeed(); renderIdeas(); renderStorage();
+refreshIcons();
+}
+/* ================= FICHE POST ================= */
+let draft = null;
+const formSnapshot = () => JSON.stringify([$('#fTitle').value, $('#fDate').value, $('#fFormat').value, $('#fObjective').value,
+$('input[name="status"]:checked')?.value, $('#fCaption').value, $('#fNotes').value, draft?.image]);
+const isDirty = () => draft && formSnapshot() !== draft.snapshot;
+function setImage(src) {
+draft.image = src;
+const img = $('#preview');
+if (src) img.src = src; else img.removeAttribute('src');
+img.hidden = !src;
+$('#dropHint').hidden = !!src;
+$('#removeImage').hidden = !src;
+}
+function updateCounter() {
+const text = $('#fCaption').value;
+const chars = [...text].length;
+const tags = (text.match(/#[\p{L}\p{N}_]+/gu) || []).length;
+const el = $('#captionCount');
+el.textContent = ${chars} / ${CAPTION_MAX} caractères · ${tags} / ${HASHTAG_MAX} hashtags;
+el.style.color = (chars > CAPTION_MAX || tags > HASHTAG_MAX) ? '#f87171' : '';
+}
+function openPost(post = {}, ideaId = null) {
+const existing = post.id && data().posts.some(p => p.id === post.id);
+draft = { id: existing ? post.id : null, image:'', ideaId, brand: ui.brand };
+$('#modalTitle').textContent = existing ? 'Modifier le post' : 'Nouveau post';
+$('#modalBrand').textContent = BRANDS[ui.brand].name;
+$('#fTitle').value = post.title || '';
+$('#fDate').value = post.date || toISO(new Date());
+$('#fFormat').value = post.format || 'post';
+$('#fObjective').value = post.objective || 'Engagement';
+$(input[name="status"][value="${post.status || 'draft'}"]).checked = true;
+$('#fCaption').value = post.caption || '';
+$('#fNotes').value = post.notes || '';
+$('#imageInput').value = '';
+setImage(post.image || '');
+$('#deletePost').hidden = $('#duplicatePost').hidden = !existing;
+$('#consumeRow').hidden = !ideaId;
+$('#consumeIdea').checked = true;
+updateCounter();
+draft.snapshot = formSnapshot();
+$('#postModal').hidden = false;
+document.body.style.overflow = 'hidden';
+$('#postForm > div:nth-child(2)').scrollTop = 0;
+$('#fTitle').focus();
+}
+function hidePost() {
+$('#postModal').hidden = true;
+document.body.style.overflow = '';
+draft = null;
+}
+async function closePost() {
+if (isDirty() && !await confirmBox('Fermer sans enregistrer ? Les modifications de cette fiche seront perdues.', 'Fermer sans enregistrer')) return;
+hidePost();
+}
+function readForm(id) {
+return {
+id, image: draft.image,
+title: $('#fTitle').value.trim(), date: $('#fDate').value,
+format: $('#fFormat').value, objective: $('#fObjective').value,
+status: $('input[name="status"]:checked').value,
+caption: $('#fCaption').value, notes: $('#fNotes').value
+};
+}
+function savePost(e) {
+e.preventDefault();
+if (!draft || !$('#fDate').value) return;
+const post = readForm(draft.id || uid());
+const consume = draft.ideaId && $('#consumeIdea').checked ? draft.ideaId : null;
+const ok = commit(b => {
+const i = b.posts.findIndex(p => p.id === post.id);
+if (i >= 0) b.posts[i] = post; else b.posts.push(post);
+if (consume) b.ideas = b.ideas.filter(x => x.id !== consume);
+});
+if (!ok) return;
+const d = fromISO(post.date);
+ui.month = new Date(d.getFullYear(), d.getMonth(), 1);
+if (consume) ui.view = 'calendar';
+hidePost(); renderAll(); toast('Post enregistré');
+}
+function compressImage(file, maxSide = 900, quality = 0.75) {
+return new Promise((resolve, reject) => {
+if (!file.type.startsWith('image/')) return reject(new Error('type'));
+const url = URL.createObjectURL(file);
+const img = new Image();
+img.onload = () => {
+const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+const c = document.createElement('canvas');
+c.width = Math.max(1, Math.round(img.width * k));
+c.height = Math.max(1, Math.round(img.height * k));
+const ctx = c.getContext('2d');
+ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+ctx.drawImage(img, 0, 0, c.width, c.height);
+URL.revokeObjectURL(url);
+resolve(c.toDataURL('image/jpeg', quality));
+};
+img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+img.src = url;
+});
+}
+async function handleImage(file) {
+if (!file || !draft) return;
+const current = draft;
+try {
+const src = await compressImage(file);
+if (draft === current) setImage(src);
+} catch {
+toast('Image illisible. Utilise un JPG, PNG ou WebP.', 5000);
+}
+}
+async function copyCaption() {
+const text = $('#fCaption').value;
+if (!text) return toast('La légende est vide');
+try { await navigator.clipboard.writeText(text); }
+catch {
+const ta = $('#fCaption');
+ta.select();
+const ok = document.execCommand('copy');
+ta.setSelectionRange(text.length, text.length);
+if (!ok) return toast('Copie impossible : sélectionne le texte et fais Ctrl/Cmd + C');
+}
+toast('Caption copiée');
+}
+/* ================= EXPORT / IMPORT ================= */
+function exportData() {
+const payload = { app:'studio-instagram', exportedAt: new Date().toISOString(), ...state };
+const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'}));
+const a = document.createElement('a');
+a.href = url; a.download = studio-instagram-sauvegarde-${toISO(new Date())}.json;
+document.body.appendChild(a); a.click(); a.remove();
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+toast('Sauvegarde exportée (les deux marques)');
+}
+async function importData(file) {
+if (!file) return;
+let next;
+try {
+const raw = JSON.parse(await file.text());
+if (raw.app !== 'studio-instagram') throw new Error();
+next = normalize(raw);
+} catch { return toast('Fichier non reconnu : choisis une sauvegarde exportée depuis ce studio.', 5000); }
+const count = k => plural(next.brands[k].posts.length, 'post') + ' et ' + plural(next.brands[k].ideas.length, 'idée');
+const ok = await confirmBox(Remplacer toutes les données actuelles par cette sauvegarde ? Berus CrossFit : ${count('berus')}. CrossFit France : ${count('cff')}., 'Remplacer');
+if (!ok) return;
+persist(next);
+state = next; renderAll(); toast('Sauvegarde importée et synchronisée en ligne');
+}
+/* ================= BOÎTE À IDÉES ================= */
+let editingIdea = null;
+function resetIdeaForm() {
+editingIdea = null;
+$('#ideaForm').reset();
+$('#ideaCancel').hidden = true;
+$('#ideaSubmitLabel').textContent = 'Ajouter l'idée';
+}
+/* ================= ÉVÉNEMENTS ================= */
+function init() {
+const formatOptions = Object.entries(FORMATS).map(([k, f]) => <option value="${k}">${f.label}</option>).join('');
+$('#fFormat').innerHTML = $('#ideaFormat').innerHTML = formatOptions;
+$('#fObjective').innerHTML = OBJECTIVES.map(o => <option>${o}</option>).join('');
+$('#statusChoices').innerHTML = Object.entries(STATUSES).map(([k, s]) =>
+<label class="choice relative" style="--c:${s.color}"><input type="radio" name="status" value="${k}"><span><i class="dot"></i>${s.label}</span></label>).join('');
+$('#brandTabs').addEventListener('click', e => {
+const t = e.target.closest('[data-brand]'); if (!t) return;
+ui.brand = t.dataset.brand; setPref('brand', ui.brand); resetIdeaForm(); renderAll();
+});
+$('#viewTabs').addEventListener('click', e => {
+const t = e.target.closest('[data-view]'); if (!t) return;
+ui.view = t.dataset.view; renderAll();
+});
+const move = n => { ui.month = new Date(ui.month.getFullYear(), ui.month.getMonth() + n, 1); renderAll(); };
+$('#prevMonth').onclick = () => move(-1);
+$('#nextMonth').onclick = () => move(1);
+$('#todayBtn').onclick = () => { const n = new Date(); ui.month = new Date(n.getFullYear(), n.getMonth(), 1); renderAll(); };
+$('#addPostBtn').onclick = () => {
+const n = new Date(), sameMonth = n.getMonth() === ui.month.getMonth() && n.getFullYear() === ui.month.getFullYear();
+openPost({ date: toISO(sameMonth ? n : ui.month) });
+};
+const grid = $('#calendarGrid');
+grid.addEventListener('click', e => {
+const chip = e.target.closest('[data-id]');
+if (chip) return openPost(data().posts.find(p => p.id === chip.dataset.id));
+const cell = e.target.closest('[data-date]');
+if (cell) openPost({ date: cell.dataset.date });
+});
+let dragId = null;
+const clearOver = () => $$('.drag-over', grid).forEach(x => x.classList.remove('drag-over'));
+grid.addEventListener('dragstart', e => {
+const chip = e.target.closest('[data-id]'); if (!chip) return;
+dragId = chip.dataset.id;
+e.dataTransfer.setData('text/plain', dragId);
+e.dataTransfer.effectAllowed = 'move';
+});
+grid.addEventListener('dragover', e => {
+const cell = e.target.closest('[data-date]'); if (!cell || !dragId) return;
+e.preventDefault(); clearOver(); cell.classList.add('drag-over');
+});
+grid.addEventListener('dragend', () => { dragId = null; clearOver(); });
+grid.addEventListener('drop', e => {
+const cell = e.target.closest('[data-date]'); if (!cell || !dragId) return;
+e.preventDefault();
+const id = dragId, date = cell.dataset.date; dragId = null;
+if (commit(b => { const p = b.posts.find(x => x.id === id); if (p) p.date = date; })) toast('Post déplacé au ' + frDate(date));
+});
+$('#feedGrid').addEventListener('click', e => {
+const t = e.target.closest('[data-id]');
+if (t) openPost(data().posts.find(p => p.id === t.dataset.id));
+});
+$$('[data-ratio]').forEach(x => x.onclick = () => { ui.ratio = x.dataset.ratio; setPref('ratio', ui.ratio); renderAll(); });
+$('#postForm').addEventListener('submit', savePost);
+$('#closeModal').onclick = $('#cancelModal').onclick = closePost;
+$('#postModal').addEventListener('mousedown', e => { if (e.target.id === 'postModal') closePost(); });
+$('#fCaption').addEventListener('input', updateCounter);
+$('#copyCaption').onclick = copyCaption;
+$('#imageInput').onchange = e => { handleImage(e.target.files[0]); e.target.value = ''; };
+$('#removeImage').onclick = () => setImage('');
+const zone = $('#dropZone');
+zone.addEventListener('dragover', e => e.preventDefault());
+zone.addEventListener('drop', e => { e.preventDefault(); handleImage(e.dataTransfer.files[0]); });
+['dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }));
+$('#deletePost').onclick = async () => {
+const id = draft.id;
+if (!await confirmBox('Supprimer définitivement ce post ?', 'Supprimer')) return;
+if (commit(b => b.posts = b.posts.filter(p => p.id !== id))) { hidePost(); toast('Post supprimé'); }
+};
+$('#duplicatePost').onclick = () => {
+const copy = { ...readForm(uid()), status:'draft' };
+copy.title = (copy.title || FORMATS[copy.format].label) + ' (copie)';
+openPost(copy);
+draft.snapshot = '';
+toast('Copie prête : choisis une date puis enregistre');
+};
+$('#ideaForm').addEventListener('submit', e => {
+e.preventDefault();
+const title = $('#ideaTitle').value.trim(); if (!title) return;
+const idea = { id: editingIdea || uid(), title, format: $('#ideaFormat').value, notes: $('#ideaNotes').value.trim() };
+const ok = commit(b => {
+const i = b.ideas.findIndex(x => x.id === idea.id);
+if (i >= 0) b.ideas[i] = idea; else b.ideas.unshift(idea);
+});
+if (ok) { resetIdeaForm(); toast('Idée enregistrée'); }
+});
+$('#ideaCancel').onclick = resetIdeaForm;
+$('#ideaList').addEventListener('click', async e => {
+const btn = e.target.closest('[data-act]'); if (!btn) return;
+const id = btn.closest('[data-idea]').dataset.idea;
+const idea = data().ideas.find(x => x.id === id); if (!idea) return;
+if (btn.dataset.act === 'convert') {
+openPost({ title: idea.title, format: idea.format, notes: idea.notes, status:'draft' }, id);
+} else if (btn.dataset.act === 'edit') {
+editingIdea = id;
+$('#ideaTitle').value = idea.title; $('#ideaFormat').value = idea.format; $('#ideaNotes').value = idea.notes;
+$('#ideaCancel').hidden = false; $('#ideaSubmitLabel').textContent = 'Mettre à jour';
+$('#ideaTitle').focus();
+} else if (await confirmBox(Supprimer l'idée « ${idea.title} » ?, 'Supprimer')) {
+commit(b => b.ideas = b.ideas.filter(x => x.id !== id));
+if (editingIdea === id) resetIdeaForm();
+}
+});
+$('#exportBtn').onclick = exportData;
+$('#importBtn').onclick = () => $('#importInput').click();
+$('#importInput').onchange = e => { importData(e.target.files[0]); e.target.value = ''; };
+document.addEventListener('keydown', e => {
+if (e.key === 'Escape') {
+if (!$('#confirmModal').hidden) $('#confirmNo').click();
+else if (!$('#postModal').hidden) closePost();
+}
+if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('#postModal').hidden) {
+e.preventDefault(); $('#postForm').requestSubmit();
+}
+});
+window.addEventListener('beforeunload', e => { if (isDirty()) e.preventDefault(); });
+window.addEventListener('storage', e => {
+if (e.key !== STORAGE_KEY || !e.newValue) return;
+try { state = normalize(JSON.parse(e.newValue)); renderAll(); } catch {}
+});
+renderAll();
+loadFromCloud();
+}
+init();
+})();
