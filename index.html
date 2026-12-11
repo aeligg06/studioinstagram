@@ -494,7 +494,7 @@ function renderCalendar() {
 
 function renderFeed() {
   const b = BRANDS[ui.brand];
-  const all = data().posts.filter(p => p.format !== 'story').sort((a, c) => c.date.localeCompare(a.date));
+  const all = data().posts.filter(p => p.format !== 'story' && (p.status !== 'draft' || p.image)).sort).sort((a, c) => c.date.localeCompare(a.date));
   const shown = all.slice(0, 9);
   $('#avatar').textContent = b.initials;
   $('#handle').textContent = b.handle;
